@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>くるくる時計アプリ</title>
+    <style>
+        /* 画面全体のデザイン */
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background-color: #f0f8ff;
+            font-family: 'Arial', sans-serif;
+            margin: 0;
+            padding: 20px;
+            touch-action: none;
+            overflow: hidden; /* 星が画面外に出てもスクロールしないようにする */
+        }
+
+        /* クイズエリアのデザイン */
+        #quiz-area {
+            background-color: #fffacd;
+            border: 4px solid #ffce54;
+            border-radius: 15px;
+            padding: 15px;
+            text-align: center;
+            margin-bottom: 20px;
+            width: 90%;
+            max-width: 400px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            z-index: 30; /* 星より上に表示 */
+            position: relative;
+        }
+
+        #quiz-text {
+            font-size: 24px;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        #quiz-btn {
+            background-color: #4fc1e9;
+            color: white;
+            border: none;
+            border-radius: 25px;
+            padding: 10px 20px;
+            font-size: 20px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+            transition: transform 0.1s;
+        }
+
+        #quiz-btn:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px 3px rgba(0,0,0,0.2);
+        }
+
+        /* デジタル時計のデザイン */
+        #digital-clock {
+            font-size: 50px;
+            font-family: 'Courier New', monospace;
+            font-weight: bold;
+            color: #ff4500;
+            background-color: #333;
+            padding: 10px 30px;
+            border-radius: 15px;
+            border: 5px solid #555;
+            margin-bottom: 20px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            z-index: 30;
+            position: relative;
+        }
+
+        /* アナログ時計のデザイン */
+        #analog-clock {
+            position: relative;
+            width: 300px;
+            height: 300px;
+            border-radius: 50%;
+            background-color: #e0e0e0;
+            border: 15px dashed #808080; 
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+            z-index: 10;
+        }
+
+        #analog-clock::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 20px;
+            height: 20px;
+            background-color: #333;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 10;
+        }
+
+        /* 時計の数字（1〜12） */
+        .clock-number {
+            position: absolute;
+            font-size: 32px;
+            font-weight: bold;
+            color: #333;
+            transform: translate(-50%, -50%);
+            z-index: 2;
+        }
+
+        /* 短い針（時間） */
+        #hour-hand {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 8px;
+            height: 80px;
+            background-color: #333;
+            transform-origin: top center;
+            border-radius: 4px;
+            z-index: 5;
+        }
+
+        /* 長い針（分） */
+        #minute-hand {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 6px;
+            height: 120px;
+            background-color: #e74c3c;
+            transform-origin: top center;
+            border-radius: 3px;
+            z-index: 6;
+            cursor: pointer;
+        }
+
+        /* 長い針の先につける車 */
+        #car-icon {
+            position: absolute;
+            bottom: 110px;
+            left: -12px;
+            font-size: 30px;
+            transform: rotate(180deg);
+        }
+
+        /* 通常のポップアップ（飛び出す車など） */
+        #popup-message {
+            font-size: 80px;
+            position: absolute;
+            top: 40%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            display: none;
+            z-index: 20;
+            animation: pop 0.5s ease-out;
+            pointer-events: none;
+        }
+
+        @keyframes pop {
+            0% { transform: translate(-50%, -50%) scale(0); opacity: 0; }
+            80% { transform: translate(-50%, -50%) scale(1.2); opacity: 1; }
+            100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+        }
+
+        /* 花火のように飛び散る星のデザイン */
+        .star-particle {
+            position: absolute;
+            font-size: 40px;
+            z-index: 50; /* 一番手前に表示 */
+            pointer-events: none;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            animation: star-fly 1.2s ease-out forwards;
+        }
+
+        @keyframes star-fly {
+            0% { transform: translate(-50%, -50%) scale(0); opacity: 1; }
+            50% { transform: translate(calc(-50% + var(--tx)), calc(-50% + var(--ty))) scale(1.5) rotate(180deg); opacity: 1; }
+            100% { transform: translate(calc(-50% + var(--tx) * 1.5), calc(-50% + var(--ty) * 1.5)) scale(0) rotate(360deg); opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- クイズエリア -->
+    <div id="quiz-area">
+        <div id="quiz-text">もんだい：ボタンをおしてね！</div>
+        <button id="quiz-btn" onclick="generateQuiz()">もんだいをだす</button>
+    </div>
+
+    <!-- デジタル時計エリア -->
+    <div id="digital-clock">12:00</div>
+
+    <!-- アナログ時計エリア -->
+    <div id="analog-clock">
+        <div id="hour-hand" style="transform: translate(-50%, 0) rotate(180deg);"></div>
+        <div id="minute-hand" style="transform: translate(-50%, 0) rotate(180deg);">
+            <div id="car-icon">🚗</div>
+        </div>
+        <div id="popup-message"></div>
+    </div>
+
+    <script>
+        const clock = document.getElementById('analog-clock');
+        const hourHand = document.getElementById('hour-hand');
+        const minuteHand = document.getElementById('minute-hand');
+        const digitalClock = document.getElementById('digital-clock');
+        const popupMessage = document.getElementById('popup-message');
+        const quizText = document.getElementById('quiz-text');
+        
+        let isDragging = false;
+        let lastSpecialMinute = -1; 
+        let totalMinutes = 12 * 60; 
+
+        // クイズ用の記憶
+        let targetQuizHour = -1;
+        let targetQuizMinute = -1;
+        let isQuizActive = false;
+        let quizCompleted = false; // 星が出ている最中かどうか
+
+        // クイズを作るプログラム
+        function generateQuiz() {
+            // 1時〜12時の中からランダムに選ぶ
+            targetQuizHour = Math.floor(Math.random() * 12) + 1;
+            
+            // 難易度ダウン！0分か30分のどちらかを選ぶ
+            const minChoices = [0, 30];
+            targetQuizMinute = minChoices[Math.floor(Math.random() * minChoices.length)];
+            
+            isQuizActive = true;
+            quizCompleted = false;
+            
+            const minStr = targetQuizMinute.toString().padStart(2, '0');
+            quizText.innerText = `もんだい： ${targetQuizHour}じ ${minStr}ぷん にあわせてね！`;
+            quizText.style.color = '#333';
+            popupMessage.style.display = 'none'; // 前のポップアップを消す
+        }
+
+        // 星をたくさん飛ばす魔法のプログラム！
+        function createStarExplosion() {
+            const numStars = 30; // 飛んでいく星の数
+
+            // 時計の中心を計算
+            const rect = clock.getBoundingClientRect();
+            const startX = rect.left + rect.width / 2;
+            const startY = rect.top + rect.height / 2;
+
+            for (let i = 0; i < numStars; i++) {
+                const star = document.createElement('div');
+                star.innerText = '🌟';
+                star.className = 'star-particle';
+
+                // ランダムな方向に飛ばすための計算
+                const angle = Math.random() * Math.PI * 2; // 360度ランダム
+                const distance = 100 + Math.random() * 200; // 飛ぶ距離
+                const tx = Math.cos(angle) * distance;
+                const ty = Math.sin(angle) * distance;
+
+                // アニメーション用の変数をセット
+                star.style.setProperty('--tx', `${tx}px`);
+                star.style.setProperty('--ty', `${ty}px`);
+                
+                // 星のスタート位置を時計の真ん中にする
+                star.style.left = `${startX}px`;
+                star.style.top = `${startY}px`;
+
+                document.body.appendChild(star);
+
+                // アニメーションが終わったら星を消すお掃除
+                setTimeout(() => {
+                    star.remove();
+                }, 1200);
+            }
+        }
+
+        // 答え合わせをするプログラム
+        function checkAnswer(hours, minutes) {
+            if (!isQuizActive || quizCompleted) return; // クイズをしていない時は何もしない
+            
+            // 時間と分がピッタリ合っていたら！
+            if (hours === targetQuizHour && minutes === targetQuizMinute) {
+                quizCompleted = true; // 正解状態にする
+                quizText.innerText = '🌟 だいせいかい！ 🌟';
+                quizText.style.color = '#ff4500';
+                
+                // 真ん中の大きな星
+                popupMessage.innerText = '🌟';
+                popupMessage.style.display = 'block';
+
+                // たくさんの星を花火のように飛ばす！
+                createStarExplosion();
+            }
+        }
+
+        // 時計の文字盤に1〜12の数字を自動で並べる
+        function createClockNumbers() {
+            const radius = 115;
+            const centerX = 150;
+            const centerY = 150;
+
+            for (let i = 1; i <= 12; i++) {
+                const numberDiv = document.createElement('div');
+                numberDiv.className = 'clock-number';
+                numberDiv.innerText = i;
+                
+                const angle = (i * 30 - 90) * (Math.PI / 180);
+                const x = centerX + radius * Math.cos(angle);
+                const y = centerY + radius * Math.sin(angle);
+                
+                numberDiv.style.left = `${x}px`;
+                numberDiv.style.top = `${y}px`;
+                
+                clock.appendChild(numberDiv);
+            }
+        }
+        
+        createClockNumbers();
+
+        function getClockCenter() {
+            const rect = clock.getBoundingClientRect();
+            return {
+                x: rect.left + rect.width / 2,
+                y: rect.top + rect.height / 2
+            };
+        }
+
+        function updateTimeFromEvent(e) {
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            const center = getClockCenter();
+            
+            const dist = Math.hypot(clientY - center.y, clientX - center.x);
+            if (dist < 15) return;
+
+            let angle = Math.atan2(clientY - center.y, clientX - center.x) * 180 / Math.PI;
+            angle += 90;
+            if (angle < 0) angle += 360;
+
+            let targetMinute = Math.round((angle / 360) * 60);
+            if (targetMinute === 60) targetMinute = 0;
+
+            let currentMinute = Math.round(totalMinutes) % 60;
+            if (currentMinute < 0) currentMinute += 60;
+
+            let diffMinute = targetMinute - currentMinute;
+
+            if (diffMinute > 30) diffMinute -= 60;
+            if (diffMinute < -30) diffMinute += 60;
+            
+            totalMinutes += diffMinute;
+
+            let safeTotalMinutes = Math.round(totalMinutes) % (12 * 60);
+            if (safeTotalMinutes < 0) safeTotalMinutes += (12 * 60);
+
+            let hours = Math.floor(safeTotalMinutes / 60);
+            if (hours === 0) hours = 12;
+            let minutes = safeTotalMinutes % 60;
+
+            let minuteAngle = (minutes / 60) * 360;
+
+            updateDisplay(hours, minutes, minuteAngle);
+        }
+
+        function updateDisplay(hours, minutes, minuteAngle) {
+            const minStr = minutes.toString().padStart(2, '0');
+            digitalClock.innerText = `${hours}:${minStr}`;
+
+            minuteHand.style.transform = `translate(-50%, 0) rotate(${minuteAngle + 180}deg)`;
+
+            const hourAngle = (hours % 12) * 30 + (minutes * 0.5);
+            hourHand.style.transform = `translate(-50%, 0) rotate(${hourAngle + 180}deg)`;
+
+            // まずはクイズの答え合わせ！
+            checkAnswer(hours, minutes);
+
+            // クイズ中じゃない時、またはクリア後じゃない時だけ、車と電車の演出を出す
+            if (!isQuizActive && !quizCompleted) {
+                if (minutes === 0 || minutes === 30) {
+                    if (lastSpecialMinute !== minutes) {
+                        lastSpecialMinute = minutes;
+                        triggerSpecialEvent(minutes);
+                    }
+                } else {
+                    lastSpecialMinute = -1; 
+                    popupMessage.style.display = 'none'; 
+                }
+            } else if (isQuizActive && !quizCompleted) {
+                // クイズ挑戦中は普通の車は出さない
+                popupMessage.style.display = 'none';
+            }
+        }
+
+        function triggerSpecialEvent(minutes) {
+            popupMessage.style.display = 'block';
+            
+            if (minutes === 0) {
+                popupMessage.innerText = '🚓'; // パトカー
+            } else if (minutes === 30) {
+                popupMessage.innerText = '🚋'; // 電車
+            }
+        }
+
+        clock.addEventListener('pointerdown', (e) => {
+            isDragging = true;
+            updateTimeFromEvent(e);
+            e.preventDefault(); 
+        });
+
+        window.addEventListener('pointermove', (e) => {
+            if (isDragging) {
+                updateTimeFromEvent(e);
+                e.preventDefault();
+            }
+        });
+
+        window.addEventListener('pointerup', () => {
+            isDragging = false;
+        });
+    </script>
+</body>
+</html>
